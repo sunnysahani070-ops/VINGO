@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 120" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <linearGradient id="g1" x1="0" x2="1">
+      <stop offset="0" stop-color="#FF8A65" />
+      <stop offset="1" stop-color="#FFB86B" />
+    </linearGradient>
+    <linearGradient id="g2" x1="0" x2="1">
+      <stop offset="0" stop-color="#5B86E5" />
+      <stop offset="1" stop-color="#36D1DC" />
+    </linearGradient>
+    <style>
+      .brand { font-family: 'Poppins', sans-serif; font-weight:700; font-size:64px; }
+    </style>
+  </defs>
+
+  <!-- mark: circular icon -->
+  <g transform="translate(60,60)">
+    <circle r="44" fill="url(#g1)" />
+    <path d="M-16 -6 a1 1 0 0 1 32 0 q-8 18 -16 18 q-8 0 -16 -18z" fill="white" opacity="0.95" />
+  </g>
+
+  <!-- wordmark -->
+  <text x="160" y="80" class="brand" fill="url(#g2)">VINGO</text>
+</svg>
