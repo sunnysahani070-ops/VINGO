@@ -90,6 +90,13 @@ function ForgotPassword() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                 />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
               </div>
               <button type="submit" className="auth-button" disabled={loading}>
                 {loading ? 'Resetting...' : 'Reset Password'}

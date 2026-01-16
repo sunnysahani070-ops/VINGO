@@ -12,11 +12,13 @@ const userSchema = new mongoose.Schema({
     },
     password: {
         type: String,
-        required: true
+        required: false,
+        default: null
     },
     mobile: {
         type: String,
-        required: true
+        required: false,
+        default: null
     },
     role: {
         type: String,

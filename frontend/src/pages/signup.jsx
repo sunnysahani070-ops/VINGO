@@ -2,29 +2,82 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaPhone, FaGoogle } from 'react-icons/fa';
 import './Auth.css';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { auth } from '../../firebase.js';
 
 function Signup() {
   const [formData, setFormData] = useState({
-    username: '',
+    fullname: '',
     email: '',
     password: '',
-    mobileNumber: '',
+    mobile: '',
     role: 'user',
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(formData);
+    setMessage('');
+    if (formData.password.length < 6) {
+      setMessage('Password must be at least 6 characters.');
+      return;
+    }
+    if (formData.mobile.length < 10) {
+      setMessage('Mobile number must be at least 10 digits.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Signup failed');
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage(data.message || 'Signup successful! Please sign in.');
+      setTimeout(() => {
+        window.location.href = '/signin';
+      }, 2000);
+    } catch (err) {
+      setMessage(err.message || 'Something went wrong.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleGoogleAuth = () => {
-    // Redirect to backend Google OAuth endpoint. Ensure backend implements this route.
-    window.location.href = '/api/auth/google';
+  const handleGoogleAuth = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      const idToken = await user.getIdToken();
+
+      // Send to backend
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Backend authentication failed');
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage(data.message || 'Signed up with Google successfully!');
+      // TODO: Redirect to dashboard
+    } catch (error) {
+      setMessage(`Google sign-in failed: ${error.message}`);
+    }
   };
 
   return (
@@ -41,9 +94,9 @@ function Signup() {
             <FaUser className="input-icon" />
             <input
               type="text"
-              name="username"
-              placeholder="Username"
-              value={formData.username}
+              name="fullname"
+              placeholder="Full Name"
+              value={formData.fullname}
               onChange={handleChange}
               required
             />
@@ -81,9 +134,9 @@ function Signup() {
             <FaPhone className="input-icon" />
             <input
               type="tel"
-              name="mobileNumber"
+              name="mobile"
               placeholder="Mobile Number"
-              value={formData.mobileNumber}
+              value={formData.mobile}
               onChange={handleChange}
               pattern="[0-9]{10}"
               required
@@ -102,7 +155,10 @@ function Signup() {
               <option value="deliveryboy">Delivery Boy</option>
             </select>
           </div>
-          <button type="submit" className="auth-button">Sign Up</button>
+          <button type="submit" className="auth-button" disabled={loading}>
+            {loading ? 'Signing Up...' : 'Sign Up'}
+          </button>
+          {message && <div className="auth-message">{message}</div>}
           </form>
           <p>
             Already have an account? <Link to="/signin">Sign In</Link>

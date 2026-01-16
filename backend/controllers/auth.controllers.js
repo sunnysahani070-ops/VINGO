@@ -91,8 +91,8 @@ export const logout = async(req,res) => {
     try{
         res.clearCookie("token")
         return res.status(200).json({message:"log out successfully"})
-    }catch(eroor){
-        return res.status(500).json(`sign out error ${error}`)
+    }catch(error){
+        return res.status(500).json({ message: `Sign out error: ${error.message}` })
 
     }
 }
@@ -120,7 +120,7 @@ export const forgotPassword = async (req, res) => {
 
         // TODO: Send email with reset link
         // For now, return the reset link (in production, send via email service)
-        const resetLink = `http://localhost:5174/forgotpassword?token=${resetToken}`;
+        const resetLink = `http://localhost:5176/forgotpassword?token=${resetToken}`;
 
         return res.status(200).json({
             message: "Password reset link has been sent to your email",
@@ -178,3 +178,58 @@ export const resetPassword = async (req, res) => {
         res.status(500).json({ message: "Internal server error" });
     }
 }
+
+export const googleAuth = async (req, res) => {
+    try {
+        const { idToken } = req.body;
+        if (!idToken) {
+            return res.status(400).json({ message: "ID token is required" });
+        }
+
+        // Verify the ID token
+        const admin = (await import("../config/firebase.js")).default;
+        if (!admin.apps.length) {
+            return res.status(500).json({ message: "Firebase Admin not initialized" });
+        }
+        const decodedToken = await admin.auth().verifyIdToken(idToken);
+        const { uid, email, name, picture } = decodedToken;
+
+        // Check if user exists
+        let user = await User.findOne({ email });
+        if (!user) {
+            // Create new user
+            user = new User({
+                fullname: name || email.split('@')[0],
+                email,
+                password: null, // No password for Google users
+                mobile: '', // Can be updated later
+                role: 'user'
+            });
+            await user.save();
+        }
+
+        // Generate JWT
+        const token = await genToken(user._id);
+        res.cookie("token", token, {
+            secure: false,
+            sameSite: "strict",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+            httpOnly: true
+        });
+
+        return res.status(200).json({
+            message: "Google authentication successful",
+            user: {
+                _id: user._id,
+                fullname: user.fullname,
+                email: user.email,
+                mobile: user.mobile,
+                role: user.role
+            },
+            token
+        });
+    } catch (error) {
+        console.log("Error: " + error.message);
+        res.status(500).json({ message: "Google authentication failed" });
+    }
+};;

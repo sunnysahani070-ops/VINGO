@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle } from 'react-icons/fa';
 import './Auth.css';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { auth } from '../../firebase.js';
 
 function Signin() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
@@ -18,9 +22,28 @@ function Signin() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log(formData);
+    setMessage('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Login failed');
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage(data.message || 'Login successful!');
+      // TODO: Store token, redirect to dashboard
+    } catch (err) {
+      setMessage(err.message || 'Something went wrong.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgotSubmit = async () => {
@@ -46,9 +69,29 @@ function Signin() {
     }
   };
 
-  const handleGoogleAuth = () => {
-    // Redirect to backend Google OAuth endpoint. Ensure backend implements this route.
-    window.location.href = '/api/auth/google';
+  const handleGoogleAuth = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      const idToken = await user.getIdToken();
+
+      // Send to backend
+      const res = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Backend authentication failed');
+      }
+      const data = await res.json().catch(() => ({}));
+      setMessage(data.message || 'Signed in with Google successfully!');
+      // TODO: Store token, redirect to dashboard
+    } catch (error) {
+      setMessage(`Google sign-in failed: ${error.message}`);
+    }
   };
 
   return (
@@ -116,7 +159,10 @@ function Signin() {
             </div>
           )}
 
-          <button type="submit" className="auth-button">Sign In</button>
+          <button type="submit" className="auth-button" disabled={loading}>
+            {loading ? 'Signing In...' : 'Sign In'}
+          </button>
+          {message && <div className="auth-message">{message}</div>}
           </form>
           <p>
             Don't have an account? <Link to="/signup">Sign Up</Link>
