@@ -4,6 +4,8 @@ import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaGoogle } from 'react-icons/fa'
 import './Auth.css';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '../../firebase.js';
+import { useDispatch } from 'react-redux';
+import { setuserdata } from '../redux/userSlice.js';
 
 function Signin() {
   const [formData, setFormData] = useState({
@@ -17,33 +19,10 @@ function Signin() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotMessage, setForgotMessage] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+  const dispatch=useDispatch();
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setMessage('');
-    setLoading(true);
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Login failed');
-      }
-      const data = await res.json().catch(() => ({}));
-      setMessage(data.message || 'Login successful!');
-      // TODO: Store token, redirect to dashboard
-    } catch (err) {
-      setMessage(err.message || 'Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleForgotSubmit = async () => {
@@ -69,30 +48,62 @@ function Signin() {
     }
   };
 
-  const handleGoogleAuth = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const idToken = await user.getIdToken();
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  setMessage('');
+  setLoading(true);
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData),
+    });
 
-      // Send to backend
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Backend authentication failed');
-      }
-      const data = await res.json().catch(() => ({}));
-      setMessage(data.message || 'Signed in with Google successfully!');
-      // TODO: Store token, redirect to dashboard
-    } catch (error) {
-      setMessage(`Google sign-in failed: ${error.message}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Login failed');
     }
-  };
+
+    const data = await res.json().catch(() => ({}));
+    dispatch(setuserdata(data.user));
+    setMessage(data.message || 'Login successful!');
+  } catch (err) {
+    setMessage(err.message || 'Something went wrong.');
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+  const handleGoogleAuth = async () => {
+  setLoading(true);
+  try {
+    const provider = new GoogleAuthProvider();
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+    const idToken = await user.getIdToken();
+
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Backend authentication failed');
+    }
+
+    const data = await res.json().catch(() => ({}));
+    dispatch(setuserdata(data.user));
+    setMessage(data.message || 'Signed in with Google successfully!');
+  } catch (error) {
+    setMessage(`Google sign-in failed: ${error.message}`);
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   return (
     <>

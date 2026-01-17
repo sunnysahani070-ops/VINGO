@@ -4,6 +4,8 @@ import { FaUser, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaPhone, FaGoogle } from
 import './Auth.css';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '../../firebase.js';
+import { useDispatch } from 'react-redux';
+import { setuserdata } from '../redux/userSlice.js';
 
 function Signup() {
   const [formData, setFormData] = useState({
@@ -16,7 +18,7 @@ function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-
+  const dispatch = useDispatch();
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -54,31 +56,37 @@ function Signup() {
       setLoading(false);
     }
   };
-
   const handleGoogleAuth = async () => {
-    try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      const idToken = await user.getIdToken();
+  setLoading(true);
+  try {
+    const provider = new GoogleAuthProvider();
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+    const idToken = await user.getIdToken();
 
-      // Send to backend
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || 'Backend authentication failed');
-      }
-      const data = await res.json().catch(() => ({}));
-      setMessage(data.message || 'Signed up with Google successfully!');
-      // TODO: Redirect to dashboard
-    } catch (error) {
-      setMessage(`Google sign-in failed: ${error.message}`);
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Backend authentication failed');
     }
-  };
+
+    const data = await res.json().catch(() => ({}));
+    dispatch(setuserdata(data.user));
+    setMessage(data.message || 'Signed up with Google successfully!');
+  } catch (error) {
+    setMessage(`Google sign-in failed: ${error.message}`);
+  } finally {
+    setLoading(false);
+  }
+};
+
+
+  
 
   return (
     <>
